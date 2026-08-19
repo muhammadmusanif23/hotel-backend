@@ -7,6 +7,7 @@ const errorHandler = require('./middleware/errorHandler');
 const { webhook } = require('./controllers/paymentController');
 
 const app = express();
+const isVercel = Boolean(process.env.VERCEL);
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
@@ -33,6 +34,19 @@ app.use(
   })
 );
 
+let dbReady;
+const ensureDb = async (_req, _res, next) => {
+  try {
+    if (!dbReady) dbReady = connectDB();
+    await dbReady;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+app.use(ensureDb);
+
 app.post(
   '/api/payments/webhook',
   express.raw({ type: 'application/json' }),
@@ -57,15 +71,19 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 5000;
-
-connectDB()
-  .then(() => {
-    app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Server running on port ${PORT}`);
+if (!isVercel) {
+  const PORT = process.env.PORT || 5000;
+  dbReady = connectDB();
+  dbReady
+    .then(() => {
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Server running on port ${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start server', err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error('Failed to start server', err);
-    process.exit(1);
-  });
+}
+
+module.exports = app;
