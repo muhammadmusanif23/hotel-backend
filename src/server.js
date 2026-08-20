@@ -1,9 +1,9 @@
 require('dotenv').config();
-const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
+const upload = require('./middleware/upload');
 const { webhook } = require('./controllers/paymentController');
 
 const app = express();
@@ -53,8 +53,17 @@ app.post(
   webhook
 );
 
-app.use(express.json({ limit: '2mb' }));
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.use(express.json({ limit: '15mb' }));
+app.use('/uploads', express.static(upload.uploadDir));
+
+app.get(['/', '/api'], (_req, res) =>
+  res.json({
+    ok: true,
+    name: 'Grand Hotel PK API',
+    health: '/api/health',
+    hotels: '/api/hotels',
+  })
+);
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 

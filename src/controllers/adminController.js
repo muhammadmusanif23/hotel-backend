@@ -146,6 +146,16 @@ exports.dashboard = asyncHandler(async (req, res) => {
 exports.uploadImages = asyncHandler(async (req, res) => {
   const files = req.files || [];
   if (!files.length) throw new AppError('No images uploaded', 400);
-  const images = files.map((file) => `/uploads/${file.filename}`);
+
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const origin = `${proto}://${req.get('host')}`;
+
+  const images = files.map((file) => {
+    if (file.buffer) {
+      return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+    }
+    return `${origin}/uploads/${file.filename}`;
+  });
+
   res.status(201).json({ images });
 });
